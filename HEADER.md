@@ -60,7 +60,7 @@ on.
 ```hcl
 module "flex_vmss" {
   source  = "libre-devops/flexible-orchestration-vm-scale-sets/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -94,6 +94,27 @@ module "flex_vmss" {
   }
 }
 ```
+
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs, for example
+`resource_providers_to_register = ["Microsoft.Compute", "Microsoft.Network"]`.
+
+azurerm 5 renamed three arguments of the orchestrated scale set that this module exposes, and two
+input keys follow them:
+
+| 4.x | 5.x |
+|-----|-----|
+| `os_profile.windows.enable_automatic_updates` | `os_profile.windows.automatic_updates_enabled`, still `true` by default |
+| `data_disks[*].ultra_ssd_disk_iops_read_write` | `data_disks[*].disk_iops_read_write` |
+| `data_disks[*].ultra_ssd_disk_mbps_read_write` | `data_disks[*].disk_mbps_read_write` |
+
+Terraform would normally drop an object key the type does not declare without an error, so a scale
+set still setting an old key would quietly lose it. The module therefore still declares the old
+keys, only to fail the plan with a message naming the new one when one is set. The network
+interface keys were already `accelerated_networking_enabled` and `ip_forwarding_enabled`; they now
+reach the provider arguments of the same names.
 
 ## Examples
 

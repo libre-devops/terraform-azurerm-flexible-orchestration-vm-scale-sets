@@ -77,15 +77,15 @@ variable "scale_sets" {
         })), [])
       }))
       windows = optional(object({
-        admin_username           = string
-        admin_password           = string
-        computer_name_prefix     = optional(string)
-        enable_automatic_updates = optional(bool, true)
-        hotpatching_enabled      = optional(bool)
-        patch_mode               = optional(string)
-        patch_assessment_mode    = optional(string)
-        provision_vm_agent       = optional(bool, true)
-        timezone                 = optional(string)
+        admin_username            = string
+        admin_password            = string
+        computer_name_prefix      = optional(string)
+        automatic_updates_enabled = optional(bool, true)
+        hotpatching_enabled       = optional(bool)
+        patch_mode                = optional(string)
+        patch_assessment_mode     = optional(string)
+        provision_vm_agent        = optional(bool, true)
+        timezone                  = optional(string)
         additional_unattend_content = optional(list(object({
           content = string
           setting = string
@@ -101,6 +101,9 @@ variable "scale_sets" {
             url   = string
           }))
         })), [])
+        # Renamed in 5.0.0. Kept only so that a 4.x value fails loudly: Terraform drops undeclared
+        # keys without a word, which would turn automatic updates back on.
+        enable_automatic_updates = optional(bool)
       }))
     })
 
@@ -132,15 +135,19 @@ variable "scale_sets" {
     }), {})
 
     data_disks = optional(list(object({
-      caching                        = optional(string, "ReadWrite")
-      storage_account_type           = optional(string, "StandardSSD_LRS")
-      disk_size_gb                   = optional(number)
-      lun                            = optional(number)
-      create_option                  = optional(string)
-      disk_encryption_set_id         = optional(string)
+      caching                   = optional(string, "ReadWrite")
+      storage_account_type      = optional(string, "StandardSSD_LRS")
+      disk_size_gb              = optional(number)
+      lun                       = optional(number)
+      create_option             = optional(string)
+      disk_encryption_set_id    = optional(string)
+      disk_iops_read_write      = optional(number)
+      disk_mbps_read_write      = optional(number)
+      write_accelerator_enabled = optional(bool)
+      # Renamed in 5.0.0. Kept only so that a 4.x value fails loudly: Terraform drops undeclared
+      # keys without a word, which would leave the disk's performance to the provider.
       ultra_ssd_disk_iops_read_write = optional(number)
       ultra_ssd_disk_mbps_read_write = optional(number)
-      write_accelerator_enabled      = optional(bool)
     })), [])
 
     network_interfaces = map(object({
@@ -317,6 +324,20 @@ variable "scale_sets" {
     # try() guards the null side: 1.9 evaluates both || operands.
     condition     = alltrue([for s in values(var.scale_sets) : contains(["UserAssigned"], try(s.identity.type, "UserAssigned"))])
     error_message = "orchestrated scale sets only support UserAssigned identities."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.scale_sets) : try(s.os_profile.windows.enable_automatic_updates, null) == null])
+    error_message = "os_profile.windows.enable_automatic_updates was renamed in 5.0.0 (azurerm 5): use automatic_updates_enabled."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for s in values(var.scale_sets) : [
+        for d in s.data_disks : d.ultra_ssd_disk_iops_read_write == null && d.ultra_ssd_disk_mbps_read_write == null
+      ]
+    ]))
+    error_message = "data_disks[*].ultra_ssd_disk_iops_read_write and ultra_ssd_disk_mbps_read_write were renamed in 5.0.0 (azurerm 5): use disk_iops_read_write and disk_mbps_read_write."
   }
 }
 

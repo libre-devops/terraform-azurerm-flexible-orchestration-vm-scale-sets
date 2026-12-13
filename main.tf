@@ -111,15 +111,15 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "this" {
       for_each = each.value.os_profile.windows != null ? [each.value.os_profile.windows] : []
 
       content {
-        admin_username           = windows_configuration.value.admin_username
-        admin_password           = windows_configuration.value.admin_password
-        computer_name_prefix     = windows_configuration.value.computer_name_prefix
-        enable_automatic_updates = windows_configuration.value.enable_automatic_updates
-        hotpatching_enabled      = windows_configuration.value.hotpatching_enabled
-        patch_mode               = windows_configuration.value.patch_mode
-        patch_assessment_mode    = windows_configuration.value.patch_assessment_mode
-        provision_vm_agent       = windows_configuration.value.provision_vm_agent
-        timezone                 = windows_configuration.value.timezone
+        admin_username            = windows_configuration.value.admin_username
+        admin_password            = windows_configuration.value.admin_password
+        computer_name_prefix      = windows_configuration.value.computer_name_prefix
+        automatic_updates_enabled = windows_configuration.value.automatic_updates_enabled
+        hotpatching_enabled       = windows_configuration.value.hotpatching_enabled
+        patch_mode                = windows_configuration.value.patch_mode
+        patch_assessment_mode     = windows_configuration.value.patch_assessment_mode
+        provision_vm_agent        = windows_configuration.value.provision_vm_agent
+        timezone                  = windows_configuration.value.timezone
 
         dynamic "additional_unattend_content" {
           for_each = windows_configuration.value.additional_unattend_content
@@ -201,15 +201,15 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "this" {
     for_each = each.value.data_disks
 
     content {
-      caching                        = data_disk.value.caching
-      storage_account_type           = data_disk.value.storage_account_type
-      disk_size_gb                   = data_disk.value.disk_size_gb
-      lun                            = coalesce(data_disk.value.lun, data_disk.key)
-      create_option                  = data_disk.value.create_option
-      disk_encryption_set_id         = data_disk.value.disk_encryption_set_id
-      ultra_ssd_disk_iops_read_write = data_disk.value.ultra_ssd_disk_iops_read_write
-      ultra_ssd_disk_mbps_read_write = data_disk.value.ultra_ssd_disk_mbps_read_write
-      write_accelerator_enabled      = data_disk.value.write_accelerator_enabled
+      caching                   = data_disk.value.caching
+      storage_account_type      = data_disk.value.storage_account_type
+      disk_size_gb              = data_disk.value.disk_size_gb
+      lun                       = coalesce(data_disk.value.lun, data_disk.key)
+      create_option             = data_disk.value.create_option
+      disk_encryption_set_id    = data_disk.value.disk_encryption_set_id
+      disk_iops_read_write      = data_disk.value.disk_iops_read_write
+      disk_mbps_read_write      = data_disk.value.disk_mbps_read_write
+      write_accelerator_enabled = data_disk.value.write_accelerator_enabled
     }
   }
 
@@ -217,14 +217,14 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "this" {
     for_each = each.value.network_interfaces
 
     content {
-      name                          = network_interface.key
-      primary                       = coalesce(network_interface.value.primary, length(each.value.network_interfaces) == 1)
-      enable_accelerated_networking = network_interface.value.accelerated_networking_enabled
-      enable_ip_forwarding          = network_interface.value.ip_forwarding_enabled
-      dns_servers                   = network_interface.value.dns_servers
-      network_security_group_id     = network_interface.value.network_security_group_id
-      auxiliary_mode                = network_interface.value.auxiliary_mode
-      auxiliary_sku                 = network_interface.value.auxiliary_sku
+      name                           = network_interface.key
+      primary                        = coalesce(network_interface.value.primary, length(each.value.network_interfaces) == 1)
+      accelerated_networking_enabled = network_interface.value.accelerated_networking_enabled
+      ip_forwarding_enabled          = network_interface.value.ip_forwarding_enabled
+      dns_servers                    = network_interface.value.dns_servers
+      network_security_group_id      = network_interface.value.network_security_group_id
+      auxiliary_mode                 = network_interface.value.auxiliary_mode
+      auxiliary_sku                  = network_interface.value.auxiliary_sku
 
       dynamic "ip_configuration" {
         for_each = network_interface.value.ip_configurations

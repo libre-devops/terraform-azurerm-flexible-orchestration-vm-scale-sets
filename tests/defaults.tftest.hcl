@@ -368,3 +368,149 @@ run "rejects_ambiguous_primary_nic" {
 
   expect_failures = [var.scale_sets]
 }
+
+# azurerm 5 renamed the NIC's enable_accelerated_networking / enable_ip_forwarding and the data
+# disk's ultra_ssd_disk_* arguments. The module's keys must reach the new arguments.
+run "renamed_disk_and_nic_arguments_reach_resource" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name            = "Standard_D2lds_v6"
+        source_image_simple = "Ubuntu2404"
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+        data_disks = [
+          { disk_size_gb = 32, create_option = "Empty", storage_account_type = "UltraSSD_LRS", disk_iops_read_write = 3000, disk_mbps_read_write = 125 }
+        ]
+        network_interfaces = {
+          "nic" = {
+            accelerated_networking_enabled = true
+            ip_forwarding_enabled          = true
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].network_interface[0].accelerated_networking_enabled == true
+    error_message = "accelerated_networking_enabled should reach the network interface."
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].network_interface[0].ip_forwarding_enabled == true
+    error_message = "ip_forwarding_enabled should reach the network interface."
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].data_disk[0].disk_iops_read_write == 3000
+    error_message = "disk_iops_read_write should reach the data disk."
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].data_disk[0].disk_mbps_read_write == 125
+    error_message = "disk_mbps_read_write should reach the data disk."
+  }
+}
+
+# azurerm 5 renamed the Windows configuration's enable_automatic_updates; the module's key follows,
+# with the same default (on).
+run "windows_automatic_updates_on_by_default" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name            = "Standard_D2lds_v6"
+        source_image_simple = "WindowsServer2022AzureEdition"
+        os_profile = {
+          windows = {
+            admin_username = "azureadmin"
+            admin_password = "Sup3rS3cret!!"
+          }
+        }
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].os_profile[0].windows_configuration[0].automatic_updates_enabled == true
+    error_message = "automatic_updates_enabled should default to true, as enable_automatic_updates did in 4.x."
+  }
+}
+
+run "rejects_the_4x_enable_automatic_updates_key" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name            = "Standard_D2lds_v6"
+        source_image_simple = "WindowsServer2022AzureEdition"
+        os_profile = {
+          windows = {
+            admin_username           = "azureadmin"
+            admin_password           = "Sup3rS3cret!!"
+            enable_automatic_updates = false
+          }
+        }
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.scale_sets]
+}
+
+run "rejects_the_4x_ultra_ssd_disk_keys" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name            = "Standard_D2lds_v6"
+        source_image_simple = "Ubuntu2404"
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+        data_disks = [
+          { disk_size_gb = 32, create_option = "Empty", ultra_ssd_disk_iops_read_write = 3000 }
+        ]
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.scale_sets]
+}
