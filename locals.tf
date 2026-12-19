@@ -2,6 +2,15 @@ locals {
   rg      = provider::azurerm::parse_resource_id(var.resource_group_id)
   rg_name = local.rg.resource_group_name
 
+  # No identity unless the caller gives user-assigned ones: Azure takes no system-assigned identity
+  # on a flexible orchestration scale set. identity = { type = "None" } is the same as unset.
+  identities = {
+    for k, v in var.scale_sets : k => (
+      v.identity == null ? null :
+      v.identity.type == "None" ? null : v.identity
+    )
+  }
+
   # Catalog resolution: a missing key falls back to a placeholder so expansion never errors
   # mid-expression, and the scale set resource's precondition fails the plan with the valid key list.
   catalog_fallback = { publisher = "(unknown)", offer = "(unknown)", sku = "(unknown)", plan = null }

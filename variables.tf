@@ -34,6 +34,9 @@ variable "scale_sets" {
                                name (subnet_id plus optional load balancer / application gateway
                                backend pools, ASGs, and an inline public ip per instance). Single
                                NIC and single ip configuration are marked primary automatically.
+      identity                 None by default: a flexible orchestration scale set takes
+                               user-assigned identities only, so SystemAssigned is refused. Set
+                               { type = "UserAssigned", identity_ids = [...] } to add them.
       priority                 Regular (default) or Spot (with eviction_policy, max_bid_price,
                                and priority_mix for mixing Spot and Regular instances).
       user_data                Plain text, base64-encoded by the module.
@@ -196,9 +199,11 @@ variable "scale_sets" {
       }))
     })), {})
 
+    # Identity. Unset or type "None" means no identity: a flexible orchestration scale set takes
+    # user-assigned identities only, so there is no system-assigned default.
     identity = optional(object({
-      type         = optional(string, "UserAssigned")
-      identity_ids = set(string)
+      type         = string
+      identity_ids = optional(list(string))
     }))
 
     boot_diagnostics = optional(object({
@@ -321,9 +326,21 @@ variable "scale_sets" {
   }
 
   validation {
-    # try() guards the null side: 1.9 evaluates both || operands.
-    condition     = alltrue([for s in values(var.scale_sets) : contains(["UserAssigned"], try(s.identity.type, "UserAssigned"))])
-    error_message = "orchestrated scale sets only support UserAssigned identities."
+    # try() guards the null side: Terraform evaluates both || operands.
+    condition = alltrue([
+      for s in values(var.scale_sets) :
+      s.identity == null || contains(["None", "UserAssigned"], try(s.identity.type, ""))
+    ])
+    error_message = "identity.type must be None or UserAssigned: a flexible orchestration scale set takes user-assigned identities only, so SystemAssigned is refused (leave identity unset for none)."
+  }
+
+  validation {
+    condition = alltrue([
+      for s in values(var.scale_sets) : s.identity == null ? true : (
+        try(s.identity.type, "") == "UserAssigned" ? length(coalesce(try(s.identity.identity_ids, null), [])) > 0 : length(coalesce(try(s.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity and not allowed for None."
   }
 
   validation {

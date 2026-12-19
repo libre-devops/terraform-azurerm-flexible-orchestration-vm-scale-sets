@@ -1,5 +1,5 @@
 output "identities" {
-  description = "Map of scale set name to its identity block (user-assigned ids), when one is set."
+  description = "Map of scale set name to its identity block (user-assigned ids); null where the scale set has no identity."
   value       = { for k, v in azurerm_orchestrated_virtual_machine_scale_set.this : k => try(v.identity[0], null) }
 }
 

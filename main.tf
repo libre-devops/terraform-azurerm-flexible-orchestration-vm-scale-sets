@@ -291,7 +291,7 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "this" {
   }
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.identities[each.key] == null ? [] : [local.identities[each.key]]
 
     content {
       type         = identity.value.type

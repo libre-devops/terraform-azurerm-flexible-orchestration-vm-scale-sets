@@ -29,7 +29,7 @@ catalog, Spot capacity, mixed-size sku profiles, and rolling upgrades first-clas
 Flexible-orchestration scale sets (`azurerm_orchestrated_virtual_machine_scale_set`) keyed by name.
 Each entry is Linux or Windows by which `os_profile` configuration it sets; for the uniform
 orchestration mode use the
-[`uniform-linux`](https://github.com/libre-devops/terraform-azurerm-linux-uniform-orchestration-vm-scale-set)
+[`uniform-linux`](https://github.com/libre-devops/terraform-azurerm-linux-uniform-orchestration-vm-scale-sets)
 / [`uniform-windows`](https://github.com/libre-devops/terraform-azurerm-windows-uniform-orchestration-vm-scale-sets)
 siblings.
 
@@ -37,7 +37,9 @@ What the module adds over the bare resource:
 
 - **Sensible secure defaults**: SSH-only Linux (password auth is an explicit, checked opt-out),
   zone-redundant with `platform_fault_domain_count = 1` (max spreading, the recommended flexible
-  value), and managed boot diagnostics.
+  value), and managed boot diagnostics. No identity by default: Azure takes user-assigned
+  identities only on a flexible orchestration scale set, so `identity` takes
+  `{ type = "UserAssigned", identity_ids = [...] }` and refuses `SystemAssigned`.
 - **The image catalog**: `source_image_simple = "Ubuntu2404"` instead of a
   publisher/offer/sku hunt, marketplace-verified entries for both OSes, with plans (Rocky) flowing
   into the `plan` block and `accept_marketplace_agreement` handling the terms, deduplicated across
@@ -94,6 +96,21 @@ module "flex_vmss" {
   }
 }
 ```
+
+## Upgrading from 5.0.x to 5.1.0
+
+**Identity.** `identity` takes the same shape as in the other libre-devops modules. A flexible
+orchestration scale set takes user-assigned identities only, so there is still no identity by
+default and nothing changes for a scale set that leaves `identity` unset. When `identity` is set,
+`type` is now required: a 5.0.x call that set only `identity_ids` adds this line to it:
+
+```hcl
+type = "UserAssigned"
+```
+
+`identity_ids` is a list rather than a set, `identity = { type = "None" }` is accepted and means no
+identity, and the plan refuses `SystemAssigned`, a `UserAssigned` type without `identity_ids`, and
+`identity_ids` with `None`.
 
 ## Upgrading from 4.x
 

@@ -514,3 +514,166 @@ run "rejects_the_4x_ultra_ssd_disk_keys" {
 
   expect_failures = [var.scale_sets]
 }
+
+# No identity by default: Azure takes no system-assigned identity on a flexible scale set.
+run "identity_unset_means_none" {
+  command = plan
+
+  assert {
+    condition     = length(azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].identity) == 0
+    error_message = "An unset identity should leave the scale set without an identity block."
+  }
+}
+
+# identity = { type = "None" } is the same as unset.
+run "identity_none_omits_block" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name  = "Standard_D2lds_v6"
+        instances = 1
+
+        source_image_simple = "Ubuntu2404"
+        user_data           = "echo hello"
+
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+
+        identity = { type = "None" }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].identity) == 0
+    error_message = "identity None should omit the identity block."
+  }
+}
+
+# A UserAssigned identity reaches the resource with its identity_ids.
+run "identity_user_assigned_passes_through" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name  = "Standard_D2lds_v6"
+        instances = 1
+
+        source_image_simple = "Ubuntu2404"
+        user_data           = "echo hello"
+
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+
+        identity = {
+          type         = "UserAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-01"]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].identity[0].type == "UserAssigned" && length(azurerm_orchestrated_virtual_machine_scale_set.this["vmssldoukststs01"].identity[0].identity_ids) == 1
+    error_message = "A UserAssigned identity should pass through with its identity_ids."
+  }
+}
+
+# SystemAssigned is refused: Azure takes user-assigned identities only here.
+run "rejects_system_assigned_identity" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name  = "Standard_D2lds_v6"
+        instances = 1
+
+        source_image_simple = "Ubuntu2404"
+        user_data           = "echo hello"
+
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+
+        identity = { type = "SystemAssigned" }
+      }
+    }
+  }
+
+  expect_failures = [var.scale_sets]
+}
+
+# A UserAssigned identity without identity_ids is refused at plan time.
+run "rejects_user_assigned_identity_without_ids" {
+  command = plan
+
+  variables {
+    scale_sets = {
+      "vmssldoukststs01" = {
+        sku_name  = "Standard_D2lds_v6"
+        instances = 1
+
+        source_image_simple = "Ubuntu2404"
+        user_data           = "echo hello"
+
+        os_profile = {
+          linux = {
+            admin_username = "azureuser"
+            admin_ssh_keys = [{ public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCtbmPhzCR+ZpI/Y4H1IvPEI+tvGT4R5ReLtj5QZVcRXJiRdIbYsb6sjaYu8JcR6vzSHAlJcx0zmcSP4SR7HqtuXbODv+OvVpBCoil9LWbCfOgOQ6XZ3oSFYe8lFllbFLiM7I+ok+s7Cygnu58fil7pDdBFrS7DZRjvT87RrOX0dp2LDNNN7LYFy5nwHvkBv9z36q9RFGcP4e0XDNtU0+LGnolz4oDWkJt/0POaHIxnJJX7ge0r0bReZq/t1XRr/RrhPYk6gkWsSkfbwwxGPA2UdxFRDVn2aMx6Hz8gQfcHRS2kEvKRMIgQfBOmB6OInLCLaUZRWm5YdEBZXwtdREor example" }]
+          }
+        }
+
+        network_interfaces = {
+          "nic" = {
+            ip_configurations = {
+              "internal" = { subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-01/subnets/snet-app-vnet-ldo-uks-tst-01" }
+            }
+          }
+        }
+
+        identity = { type = "UserAssigned" }
+      }
+    }
+  }
+
+  expect_failures = [var.scale_sets]
+}
